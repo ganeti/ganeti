@@ -1388,7 +1388,7 @@ class GanetiRapiClient(object): # pylint: disable=R0904
                               (GANETI_RAPI_VERSION, instance)), query, body)
 
   def MigrateInstance(self, instance, mode=None, cleanup=None,
-                      target_node=None, reason=None):
+                      target_node=None, reason=None, iallocator=None):
     """Migrates an instance.
 
     @type instance: string
@@ -1401,6 +1401,9 @@ class GanetiRapiClient(object): # pylint: disable=R0904
     @param target_node: Target Node for externally mirrored instances
     @type reason: string
     @param reason: the reason for executing this operation
+    @type iallocator: string
+    @param iallocator: Iallocator for deciding the target node for
+                       shared-storage instances
     @rtype: string
     @return: job id
 
@@ -1409,6 +1412,7 @@ class GanetiRapiClient(object): # pylint: disable=R0904
     _SetItemIf(body, mode is not None, "mode", mode)
     _SetItemIf(body, cleanup is not None, "cleanup", cleanup)
     _SetItemIf(body, target_node is not None, "target_node", target_node)
+    _SetItemIf(body, iallocator is not None, "iallocator", iallocator)
 
     query = []
     _AppendReason(query, reason)
@@ -1418,7 +1422,8 @@ class GanetiRapiClient(object): # pylint: disable=R0904
                               (GANETI_RAPI_VERSION, instance)), query, body)
 
   def FailoverInstance(self, instance, iallocator=None,
-                       ignore_consistency=None, target_node=None, reason=None):
+                       ignore_consistency=None, target_node=None, reason=None,
+                       shutdown_timeout=None):
     """Does a failover of an instance.
 
     @type instance: string
@@ -1432,6 +1437,8 @@ class GanetiRapiClient(object): # pylint: disable=R0904
     @param target_node: Target node for shared-storage instances
     @type reason: string
     @param reason: the reason for executing this operation
+    @type shutdown_timeout: number
+    @param shutdown_timeout: How long to wait for instance to shut down
     @rtype: string
     @return: job id
 
@@ -1441,6 +1448,8 @@ class GanetiRapiClient(object): # pylint: disable=R0904
     _SetItemIf(body, ignore_consistency is not None,
                "ignore_consistency", ignore_consistency)
     _SetItemIf(body, target_node is not None, "target_node", target_node)
+    _SetItemIf(body, shutdown_timeout is not None,
+               "shutdown_timeout", shutdown_timeout)
 
     query = []
     _AppendReason(query, reason)
