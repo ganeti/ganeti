@@ -1852,8 +1852,8 @@ hvSecurityModel = "security_model"
 hvSerialConsole :: String
 hvSerialConsole = "serial_console"
 
-hvSerialConsoleType :: String
-hvSerialConsoleType = "serial_console_type"
+hvSerialConsoleVariant :: String
+hvSerialConsoleVariant = "serial_console_variant"
 
 hvSerialSpeed :: String
 hvSerialSpeed = "serial_speed"
@@ -2019,7 +2019,7 @@ hvsParameterTypes = Map.fromList
   , (hvSecurityDomain,                  VTypeString)
   , (hvSecurityModel,                   VTypeString)
   , (hvSerialConsole,                   VTypeBool)
-  , (hvSerialConsoleType,               VTypeString)
+  , (hvSerialConsoleVariant,                VTypeString)
   , (hvSerialSpeed,                     VTypeInt)
   , (hvSoundhw,                         VTypeString)
   , (hvUsbDevices,                      VTypeString)
@@ -2882,18 +2882,18 @@ htKvmValidDiskTypes =
                        htDiskScsiHd,
                        htDiskScsiCd]
 
--- * Serial console types
+-- * Serial console variants
 
-serialConsoleTypeLegacy :: String
-serialConsoleTypeLegacy = "legacy"
+serialConsoleVariantLegacy :: String
+serialConsoleVariantLegacy = "legacy"
 
-serialConsoleTypeTimeout :: String
-serialConsoleTypeTimeout = "timeout"
+serialConsoleVariantTimeout :: String
+serialConsoleVariantTimeout = "timeout"
 
-htKvmValidSerialConsoleTypes :: FrozenSet String
-htKvmValidSerialConsoleTypes =
-  ConstantUtils.mkSet [serialConsoleTypeLegacy,
-                       serialConsoleTypeTimeout]
+htKvmValidSerialConsoleVariants :: FrozenSet String
+htKvmValidSerialConsoleVariants =
+  ConstantUtils.mkSet [serialConsoleVariantLegacy,
+                       serialConsoleVariantTimeout]
 
 -- * SCSI controller types
 
@@ -4240,7 +4240,7 @@ hvcDefaults =
           , (hvRootPath,                        PyValueEx "/dev/vda1")
           , (hvAcpi,                            PyValueEx True)
           , (hvSerialConsole,                   PyValueEx True)
-          , (hvSerialConsoleType,          PyValueEx serialConsoleTypeLegacy)
+          , (hvSerialConsoleVariant,       PyValueEx serialConsoleVariantLegacy)
           , (hvSerialSpeed,                     PyValueEx (38400 :: Int))
           , (hvVncBindAddress,                  PyValueEx "")
           , (hvVncTls,                          PyValueEx False)

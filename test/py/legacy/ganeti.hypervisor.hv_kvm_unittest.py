@@ -524,7 +524,7 @@ class TestConsole(unittest.TestCase):
     self.assertEqual(cons.host, node.name)
     self.assertEqual(cons.command[0], pathutils.KVM_CONSOLE_WRAPPER)
     self.assertEqual(cons.command[1], constants.SOCAT_PATH)
-    # Without an explicit serial_console_type no extra argument is passed
+    # Without an explicit serial_console_variant no extra argument is passed
     self.assertEqual(len(cons.command), 6)
 
   def testSerialTimeout(self):
@@ -535,8 +535,8 @@ class TestConsole(unittest.TestCase):
     group = objects.NodeGroup(name="group6134", ndparams={})
     hvparams = {
       constants.HV_SERIAL_CONSOLE: True,
-      constants.HV_SERIAL_CONSOLE_TYPE:
-        constants.SERIAL_CONSOLE_TYPE_TIMEOUT,
+      constants.HV_SERIAL_CONSOLE_VARIANT:
+        constants.SERIAL_CONSOLE_VARIANT_TIMEOUT,
       constants.HV_VNC_BIND_ADDRESS: None,
       constants.HV_KVM_SPICE_BIND: None,
       }
@@ -545,7 +545,7 @@ class TestConsole(unittest.TestCase):
     self.assertEqual(cons.host, node.name)
     self.assertEqual(cons.command[0], pathutils.KVM_CONSOLE_WRAPPER)
     self.assertEqual(cons.command[1], constants.SOCAT_PATH)
-    self.assertEqual(cons.command[6], constants.SERIAL_CONSOLE_TYPE_TIMEOUT)
+    self.assertEqual(cons.command[6], constants.SERIAL_CONSOLE_VARIANT_TIMEOUT)
 
   def testVnc(self):
     instance = objects.Instance(name="kvm.example.com",
