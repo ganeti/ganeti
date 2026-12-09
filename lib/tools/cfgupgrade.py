@@ -865,18 +865,32 @@ class CfgUpgrade(object):
     """Remove the virtio_disk_iothreads parameter
 
     """
+    self._GenericHVParamRemove("virtio_disk_iothreads")
+
+  @OrFail("Removing the serial_console_variant parameter")
+  def DowngradeSerialConsoleVariant(self):
+    """Remove the serial_console_variant parameter
+
+    """
+    self._GenericHVParamRemove("serial_console_variant")
+
+  def _GenericHVParamRemove(self, hvparam):
+    """Generic removal of a HV parameter
+
+    """
     cluster = self.config_data.get("cluster", None)
     hvparams = cluster.get("hvparams", None)
     if hvparams is not None:
       kvm_params = hvparams.get("kvm", None)
-      if kvm_params is not None and "virtio_disk_iothreads" in kvm_params:
-        kvm_params.pop("virtio_disk_iothreads")
+      if kvm_params is not None and hvparam in kvm_params:
+        kvm_params.pop(hvparam)
 
     instances = self.config_data.get("instances", None)
     for inst in instances:
       inst_hvparams = instances[inst].get("hvparams", None)
-      if hvparams is not None and "virtio_disk_iothreads" in inst_hvparams:
-        inst_hvparams.pop("virtio_disk_iothreads")
+      if hvparams is not None and hvparam in inst_hvparams:
+        inst_hvparams.pop(hvparam)
+
   @OrFail("Removing the boot_type and ovmf_code/ovmf_vars parameters")
   def DowngradeBootType(self):
     """Remove the KVM boot_type and ovmf_code/ovmf_vars hvparams.
@@ -1024,6 +1038,7 @@ class CfgUpgrade(object):
     self.DowngradeXenSettings()
     self.DowngradeRbdSettings()
     self.DowngradeIothreadSettings()
+    self.DowngradeSerialConsoleVariant()
     self.DowngradeBootType()
     return not self.errors
 
