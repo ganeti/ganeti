@@ -771,6 +771,24 @@ serial\_speed
     one which works on your system. (The default is 38400 for historical
     reasons, but newer versions of kvm/qemu work with 115200)
 
+serial_console_variant
+    Valid for the KVM hypervisor.
+
+    This string option specifies which variant of the serial console
+    connection is used. Possible values are:
+
+    *legacy* (default)
+        Previous behaviour without timeout.
+
+    *timeout*
+        Wrap the serial console connection with GNU ``timeout`` to
+        close the connection after 3600 seconds (60 minutes) of
+        wall-clock time. This prevents stale console sessions from
+        lingering indefinitely when users forget to disconnect.
+
+    The default ``legacy`` preserves compatibility with existing
+    clusters.
+
 disk\_cache
     Valid for the KVM hypervisor.
 

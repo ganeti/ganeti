@@ -1852,6 +1852,9 @@ hvSecurityModel = "security_model"
 hvSerialConsole :: String
 hvSerialConsole = "serial_console"
 
+hvSerialConsoleVariant :: String
+hvSerialConsoleVariant = "serial_console_variant"
+
 hvSerialSpeed :: String
 hvSerialSpeed = "serial_speed"
 
@@ -2016,6 +2019,7 @@ hvsParameterTypes = Map.fromList
   , (hvSecurityDomain,                  VTypeString)
   , (hvSecurityModel,                   VTypeString)
   , (hvSerialConsole,                   VTypeBool)
+  , (hvSerialConsoleVariant,                VTypeString)
   , (hvSerialSpeed,                     VTypeInt)
   , (hvSoundhw,                         VTypeString)
   , (hvUsbDevices,                      VTypeString)
@@ -2877,6 +2881,19 @@ htKvmValidDiskTypes =
                        htDiskScsiBlock,
                        htDiskScsiHd,
                        htDiskScsiCd]
+
+-- * Serial console variants
+
+serialConsoleVariantLegacy :: String
+serialConsoleVariantLegacy = "legacy"
+
+serialConsoleVariantTimeout :: String
+serialConsoleVariantTimeout = "timeout"
+
+htKvmValidSerialConsoleVariants :: FrozenSet String
+htKvmValidSerialConsoleVariants =
+  ConstantUtils.mkSet [serialConsoleVariantLegacy,
+                       serialConsoleVariantTimeout]
 
 -- * SCSI controller types
 
@@ -4223,6 +4240,7 @@ hvcDefaults =
           , (hvRootPath,                        PyValueEx "/dev/vda1")
           , (hvAcpi,                            PyValueEx True)
           , (hvSerialConsole,                   PyValueEx True)
+          , (hvSerialConsoleVariant,       PyValueEx serialConsoleVariantLegacy)
           , (hvSerialSpeed,                     PyValueEx (38400 :: Int))
           , (hvVncBindAddress,                  PyValueEx "")
           , (hvVncTls,                          PyValueEx False)
