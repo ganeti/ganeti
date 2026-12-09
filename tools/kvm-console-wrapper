@@ -51,9 +51,9 @@ unpause() {
 (unpause &)
 
 # Optional 6th argument: the serial console type.
-SERIAL_TYPE="${6:-}"
+SERIAL_VARIANT="${6:-}"
 
-case "$SERIAL_TYPE" in
+case "$SERIAL_VARIANT" in
   timeout)
     exec timeout --signal=TERM 3600s "$SOCAT" "$PARAMS" "$CONSOLE"
     ;;
