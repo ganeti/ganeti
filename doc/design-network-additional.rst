@@ -32,6 +32,8 @@ The following open issues are resolved by this design:
   IPv6-only VM to gnt-network (parts 1 and 2).
 - `#1551 <https://github.com/ganeti/ganeti/issues/1551>`_: gnt-network:
   do not require to specify a --network x.x.x.x/y (part 1).
+- `#1305 <https://github.com/ganeti/ganeti/issues/1305>`_: ranges in
+  ``--add-reserved-ips`` (parts 2 and 4).
 
 The following issues are addressed in part:
 
@@ -40,13 +42,10 @@ The following issues are addressed in part:
   allows several IPv4 and IPv6 addresses per NIC and installs host
   routes for them; routing whole prefixes to an instance is not
   covered.
-- `#1305 <https://github.com/ganeti/ganeti/issues/1305>`_: ranges in
-  ``--add-reserved-ips``. Reservations are stored as ranges (part 2);
-  accepting ranges on the command line is an open question.
 - `#744 <https://github.com/ganeti/ganeti/issues/744>`_: restrict the
-  pool to an address range. With range reservations the addresses
-  outside the range can be reserved with two entries instead of one
-  per address.
+  pool to an address range. The addresses outside the range can be
+  reserved with two range reservations instead of one entry per
+  address.
 
 
 Current state and shortcomings
@@ -163,6 +162,18 @@ today. For /32 and /128 there is no room for an in-network gateway;
 the gateway becomes optional for these networks and may be an
 off-network, on-link address (e.g. ``fe80::1``).
 
+Gateways can already be removed from an existing network: since `#2000
+<https://github.com/ganeti/ganeti/pull/2000>`_, ``gnt-network modify``
+accepts the value ``none`` for ``--gateway``, ``--gateway6``,
+``--network6`` and ``--mac-prefix``. This design builds on that and does
+not add another way to unset them::
+
+  gnt-network modify --gateway none --gateway6 none net1
+
+The system reservation of the gateway follows the setting. Once the
+gateway is unset, its address is free, unless a NIC uses it or it is a
+system reservation for another reason.
+
 Optional prefixes
 ~~~~~~~~~~~~~~~~~
 
@@ -223,20 +234,57 @@ Consequences
   supported.
 - IPv6 networks get a real pool: allocation (``ip=pool``), conflict
   checks and reservations work the same as for IPv4.
+- Since IPv6 addresses are now tracked, ``gnt-network modify
+  --network6`` has to check them. Removing the prefix (``none``) or
+  replacing it is rejected if a NIC address or a reservation would no
+  longer be inside the network's IPv6 prefix. A ``gateway6`` may remain
+  set without an IPv6 prefix, as today.
 - ``--add-reserved-ips`` and ``--remove-reserved-ips`` accept IPv4 and
-  IPv6 addresses, also mixed in one list. Each address is matched by
-  its family to the network's IPv4 or IPv6 prefix and rejected if it
+  IPv6 addresses and address ranges, also mixed in one list (see part 4
+  for the syntax). Each address or range is matched by its family to the network's IPv4 or IPv6 prefix and rejected if it
   is in neither. No separate ``--add-reserved-ips6`` or
   ``--remove-reserved-ips6`` options are introduced, and the existing
-  ``external_reservations`` query field lists addresses of both
-  families.
+  ``external_reservations`` query field lists addresses and ranges of
+  both families.
 - ``gnt-cluster verify`` no longer checks bitmap/NIC consistency.
   Instead it checks that no address appears more than once in a
   network unless it is reserved as ``shared`` (see part 4).
 - The ``free_count`` and ``reserved_count`` query fields are computed
-  from the derived state. The ``map`` query field is kept for small
-  networks and returns an error (or is truncated) above a size limit,
-  e.g. 4096 addresses.
+  from the derived state.
+- The usage map is limited to prefixes of at most 65,536 addresses
+  unless it is explicitly requested, see `Usage map`_.
+
+Usage map
+~~~~~~~~~
+
+The usage map prints one character per address, so its size still grows
+with the prefix. It is therefore only produced by default for prefixes
+with at most 65,536 addresses (an IPv4 /16 or an IPv6 /112). This covers
+every network that can exist today, so the output for existing networks
+does not change.
+
+The limit applies to each prefix separately: the ``map`` query field
+keeps describing the IPv4 prefix, and a new field ``map6`` describes the
+IPv6 prefix. A network with an IPv4 /24 and an IPv6 /64 thus still shows
+its IPv4 map.
+
+Above the limit:
+
+- The query fields ``map`` and ``map6`` are returned as unavailable. This
+  also applies to RAPI, which has no way to override the limit; clients
+  can use the counts, the reservations and the NIC addresses instead.
+- ``gnt-network info`` prints a note in place of the map, stating that
+  the prefix is too large and that ``--force`` prints it anyway. All
+  other information is shown as usual.
+- ``gnt-network info --force`` prints the map regardless of the size. The
+  client generates it line by line from the reservations and the
+  addresses in use, so neither the master daemon nor the client has to
+  hold the whole map in memory. This can take a very long time; for
+  large IPv6 prefixes such as a /64 it will not finish in practice, and
+  the command has to be interrupted.
+
+``gnt-network info`` does not have a ``--force`` option today; it is
+added for this purpose.
 
 Part 3: Network types and additional addresses
 ----------------------------------------------
@@ -267,6 +315,13 @@ type: the primary network of a NIC defines the segment, ``layer3``
 networks only contribute addresses.
 
 The type of a network can only be changed while no NIC references it.
+Before changing it to ``layer3``, an existing MAC prefix has to be
+removed with ``gnt-network modify --mac-prefix none``; both can be done
+in the same command.
+
+An unrelated ``--network-type`` option existed in 2.7.0 beta1 only and
+was removed before the 2.7.0 release. The name ``type`` can therefore be
+used without compatibility concerns.
 
 NIC additional addresses
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -373,11 +428,16 @@ CLI
 ~~~
 
 ``--add-reserved-ips`` of ``gnt-network add`` and ``gnt-network
-modify`` keeps its comma-separated list format. Each list element is
-either a plain address or ``address=kind``, where ``kind`` is
-``extern`` or ``shared``. A plain address is ``extern``, so existing
-invocations keep their meaning. The ``=`` separator does not collide
-with IPv6 notation::
+modify`` keeps its comma-separated list format. Each list element has
+the form ``address[-address][=kind]``:
+
+- A single address, or an inclusive range written as first and last
+  address separated by ``-``.
+- An optional ``kind``, either ``extern`` or ``shared``, which applies to
+  the whole range. Without a kind the element is ``extern``, so existing
+  invocations keep their meaning.
+
+Neither ``-`` nor ``=`` collides with IPv4 or IPv6 notation::
 
   # unchanged: two external reservations
   gnt-network modify --add-reserved-ips=192.0.2.1,192.0.2.2 net1
@@ -386,18 +446,43 @@ with IPv6 notation::
   gnt-network modify \
     --add-reserved-ips=198.51.100.10=shared,198.51.100.11=extern,198.51.100.12 net1
 
+  # ranges, with and without a kind
+  gnt-network modify \
+    --add-reserved-ips=198.51.100.16-198.51.100.31=shared,198.51.100.200-198.51.100.250 net1
+
   # fixed link-local address used on every NIC
   gnt-network modify --add-reserved-ips=fe80::2=shared ll
 
-An unknown kind, or an element with more than one ``=``, is rejected.
+``--remove-reserved-ips`` takes addresses and ranges in the same
+notation, but without a kind; reservations are removed regardless of
+their kind. A removed range does not have to match a range that was
+added before. Removing the middle of a reserved range splits it::
 
-``--remove-reserved-ips`` takes plain addresses, as today, regardless
-of their kind. Adding an address that is already reserved changes its
-kind.
+  # leaves 198.51.100.16-198.51.100.19 and 198.51.100.24-198.51.100.31
+  gnt-network modify --remove-reserved-ips=198.51.100.20-198.51.100.23 net1
+
+Both ends of a range must be of the same family and inside the same
+prefix of the network, and the first address must not be higher than the
+last. Elements that violate this, have an unknown kind or contain more
+than one ``-`` or ``=`` are rejected.
+
+The opcode and RAPI parameters ``add_reserved_ips`` and
+``remove_reserved_ips`` remain lists of strings and accept the same
+notation for each element.
 
 Rules
 ~~~~~
 
+- Adding a reservation for addresses that are already reserved changes
+  their kind. A range may overlap existing reservations; the new kind
+  applies to all addresses in the range.
+- Addresses of a range that are system reservations or the gateway are
+  skipped, both when adding and when removing, since they are always
+  reserved. When removing, addresses that are not reserved are skipped
+  as well.
+- Apart from that, a range is processed as a whole: if one of its
+  addresses violates one of the following rules, no address of the range
+  is changed.
 - An address that is in use by a NIC can be reserved as ``shared``
   (this is how an existing host address becomes a service address). It
   cannot be reserved as ``extern``.
@@ -463,8 +548,13 @@ Implementation notes
 - The constants for the network size limits are defined in the Haskell
   constants module and generated for Python; they need to be updated
   there.
-- The parser for ``--add-reserved-ips`` needs to split each element at
-  ``=`` and validate the kind; ``--remove-reserved-ips`` is unchanged.
+- ``--add-reserved-ips`` and ``--remove-reserved-ips`` share one parser
+  for addresses and ranges; only the former accepts ``=kind``. The
+  parsing is done in the network LUs, so that the CLI and RAPI behave the
+  same. The opcode parameters currently only accept single IPv4
+  addresses and need a wider type.
+- Ranges must be processed as intervals and never be expanded into
+  single addresses, since an IPv6 range can cover a whole /64.
 - Tests: the Python unit tests for ``lib/network.py`` and the network
   and instance LUs, and the QuickCheck generators and properties for
   network and NIC objects on the Haskell side.
@@ -507,15 +597,3 @@ mapping to BGP attributes) would make Ganeti responsible for routing
 policy and, for failover, for runtime state it cannot observe reliably.
 Shared reservations only allow the assignment; routing policy stays
 outside Ganeti.
-
-
-Open questions
-==============
-
-- Older Ganeti versions had a ``--network-type`` option with a different
-  meaning. Is reusing the name ``type`` acceptable, or should the
-  attribute get a different name?
-- Should ``--add-reserved-ips`` also accept ranges now that
-  reservations are stored as ranges (e.g. ``198.51.100.16-198.51.100.31=shared``)?
-- Size limit and behaviour of the ``map`` query field for large
-  networks.
