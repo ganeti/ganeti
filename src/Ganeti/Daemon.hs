@@ -67,7 +67,6 @@ import Data.Maybe (fromMaybe, listToMaybe)
 import Text.Printf
 import Data.Word
 import GHC.IO.Handle (hDuplicateTo)
-import Network.BSD (getHostName)
 import qualified Network.Socket as Socket
 import Network.Socket
 import System.Console.GetOpt
